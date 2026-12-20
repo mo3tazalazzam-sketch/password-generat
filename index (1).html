@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مولّد كلمات المرور الآمن</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 16px;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #1e293b;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+      border: 1px solid #334155;
+    }
+    h1 {
+      margin: 0 0 18px;
+      font-size: 1.35rem;
+      text-align: center;
+      color: #38bdf8;
+    }
+    .result-box {
+      display: flex;
+      gap: 8px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 12px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    #password {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      font-size: 1.05rem;
+      letter-spacing: 1px;
+      outline: none;
+      direction: ltr;
+      text-align: left;
+    }
+    .copy-btn {
+      background: #38bdf8;
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .strength-wrap { margin-bottom: 18px; }
+    .strength-bar {
+      height: 8px;
+      background: #334155;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+    #strength-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.25s, background 0.25s;
+    }
+    .strength-label {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+    }
+    .control { margin-bottom: 14px; }
+    .range-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+    }
+    input[type="range"] { width: 100%; accent-color: #38bdf8; }
+    .options {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+    label.opt {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #0f172a;
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    label.opt input { width: 18px; height: 18px; accent-color: #38bdf8; }
+    .gen-btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #0f172a;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .toast {
+      text-align: center;
+      font-size: 0.85rem;
+      color: #4ade80;
+      height: 18px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>مولّد كلمات المرور الآمن</h1>
+
+    <div class="result-box">
+      <input type="text" id="password" readonly aria-label="كلمة المرور المولّدة" />
+      <button class="copy-btn" id="copyBtn">نسخ</button>
+    </div>
+
+    <div class="strength-wrap">
+      <div class="strength-bar"><div id="strength-fill"></div></div>
+      <div class="strength-label">
+        <span>قوة كلمة المرور</span>
+        <strong id="strength-text">—</strong>
+      </div>
+    </div>
+
+    <div class="control">
+      <div class="range-header">
+        <span>طول كلمة المرور</span>
+        <strong id="lengthVal">16</strong>
+      </div>
+      <input type="range" id="length" min="6" max="32" value="16" />
+    </div>
+
+    <div class="options">
+      <label class="opt"><input type="checkbox" id="upper" checked /> أحرف كبيرة (A-Z)</label>
+      <label class="opt"><input type="checkbox" id="lower" checked /> أحرف صغيرة (a-z)</label>
+      <label class="opt"><input type="checkbox" id="numbers" checked /> أرقام (0-9)</label>
+      <label class="opt"><input type="checkbox" id="symbols" checked /> رموز خاصة (!@#$...)</label>
+    </div>
+
+    <button class="gen-btn" id="generateBtn">توليد كلمة مرور جديدة</button>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script>
+    const SETS = {
+      upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      lower: "abcdefghijklmnopqrstuvwxyz",
+      numbers: "0123456789",
+      symbols: "!@#$%^&*()_+-=[]{}|;:,.<>?"
+    };
+
+    const passwordEl = document.getElementById("password");
+    const lengthEl = document.getElementById("length");
+    const lengthValEl = document.getElementById("lengthVal");
+    const strengthFill = document.getElementById("strength-fill");
+    const strengthText = document.getElementById("strength-text");
+    const toastEl = document.getElementById("toast");
+
+    function randomIndex(max) {
+      const arr = new Uint32Array(1);
+      crypto.getRandomValues(arr);
+      return arr[0] % max;
+    }
+
+    function generatePassword() {
+      const len = Number(lengthEl.value);
+      lengthValEl.textContent = len;
+
+      let pool = "";
+      let required = [];
+
+      for (const [id, chars] of Object.entries(SETS)) {
+        if (document.getElementById(id).checked) {
+          pool += chars;
+          required.push(chars[randomIndex(chars.length)]);
+        }
+      }
+
+      if (!pool) {
+        passwordEl.value = "";
+        updateStrength(0, 0);
+        toastEl.style.color = "#f87171";
+        toastEl.textContent = "اختر نوعاً واحداً على الأقل";
+        return;
+      }
+
+      toastEl.textContent = "";
+      const result = [...required];
+      while (result.length < len) {
+        result.push(pool[randomIndex(pool.length)]);
+      }
+
+      for (let i = result.length - 1; i > 0; i--) {
+        const j = randomIndex(i + 1);
+        [result[i], result[j]] = [result[j], result[i]];
+      }
+
+      passwordEl.value = result.join("");
+      updateStrength(len, required.length);
+    }
+
+    function updateStrength(len, types) {
+      let score = 0;
+      if (len >= 8) score++;
+      if (len >= 12) score++;
+      if (len >= 16) score++;
+      score += Math.max(0, types - 1);
+
+      let width = "0%", color = "#ef4444", label = "ضعيفة جداً";
+      if (score <= 2) { width = "25%"; color = "#ef4444"; label = "ضعيفة"; }
+      else if (score <= 4) { width = "55%"; color = "#f59e0b"; label = "متوسطة"; }
+      else if (score === 5) { width = "80%"; color = "#22c55e"; label = "قوية"; }
+      else { width = "100%"; color = "#38bdf8"; label = "قوية جداً"; }
+
+      if (len === 0) { width = "0%"; label = "—"; }
+      strengthFill.style.width = width;
+      strengthFill.style.background = color;
+      strengthText.textContent = label;
+    }
+
+    lengthEl.addEventListener("input", generatePassword);
+    document.querySelectorAll(".options input").forEach(cb => cb.addEventListener("change", generatePassword));
+    document.getElementById("generateBtn").addEventListener("click", generatePassword);
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (!passwordEl.value) return;
+      try {
+        await navigator.clipboard.writeText(passwordEl.value);
+      } catch {
+        passwordEl.select();
+        document.execCommand("copy");
+      }
+      toastEl.style.color = "#4ade80";
+      toastEl.textContent = "تم النسخ إلى الحافظة ✓";
+      setTimeout(() => { toastEl.textContent = ""; }, 2000);
+    });
+
+    generatePassword();
+  </script>
+</body>
+</html>
